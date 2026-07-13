@@ -1,25 +1,41 @@
+// Grab Slider Elements
+const interestSlider = document.getElementById('interestSlider');
+const tenureSlider = document.getElementById('tenureSlider');
+const interestVal = document.getElementById('interestVal');
+const tenureVal = document.getElementById('tenureVal');
+
+// Real-time value syncing markers
+interestSlider.addEventListener('input', (e) => {
+    interestVal.innerText = `${e.target.value}%`;
+    triggerLiveCalculation();
+});
+
+tenureSlider.addEventListener('input', (e) => {
+    tenureVal.innerText = `${e.target.value} Months`;
+    triggerLiveCalculation();
+});
+
+// Primary terminal run execution
 document.getElementById('loanForm').addEventListener('submit', async function(e) {
-    e.preventDefault(); // Prevents the HTML form from refreshing the page
+    e.preventDefault();
+    
+    // Clear dynamic placeholder typography indicators
+    document.getElementById('eligibilityResult').classList.remove('placeholder-text');
+    document.getElementById('aiTips').classList.remove('placeholder-text');
 
     try {
-        // 1. Safely extract values from input fields, defaulting to 0 if empty
         const income = parseFloat(document.getElementById('income').value) || 0;
         const creditScore = parseInt(document.getElementById('creditScore').value) || 0;
         const existingEMI = parseFloat(document.getElementById('existingEMI').value) || 0;
         const loanAmount = parseFloat(document.getElementById('loanAmount').value) || 0;
 
-        // 2. Perform local EMI calculation (Fixed at 10.5% interest rate over 60 months)
-        const annualInterestRate = 10.5;
-        const loanTenureMonths = 60;
+        const annualInterestRate = parseFloat(interestSlider.value);
+        const loanTenureMonths = parseInt(tenureSlider.value);
         
-        let monthlyRate = annualInterestRate / 12 / 100;
-        let emiCalc = (loanAmount * monthlyRate * Math.pow(1 + monthlyRate, loanTenureMonths)) / (Math.pow(1 + monthlyRate, loanTenureMonths) - 1);
-        const monthlyEMI = emiCalc.toFixed(2);
+        const monthlyEMI = calculateLocalEMI(loanAmount, annualInterestRate, loanTenureMonths);
         
-        // Print the calculated math result instantly to the UI screen
-        document.getElementById('emiResult').innerText = `₹${monthlyEMI} / month (For 60 Months @ 10.5%)`;
+        document.getElementById('emiResult').innerText = `₹${monthlyEMI} / month (For ${loanTenureMonths} Months @ ${annualInterestRate}%)`;
 
-        // Package up the values into a clean object data payload
         const clientData = {
             income: income,
             creditScore: creditScore,
@@ -28,29 +44,39 @@ document.getElementById('loanForm').addEventListener('submit', async function(e)
             calculatedEMI: monthlyEMI
         };
 
-        // 3. Send the packaged data to our local simulator engine inside ai.js
         const aiResponse = await fetchAIFinancialInsights(clientData);
         
-        // 4. CRAZY UPGRADE: Dynamic UI Border Feedback Colors
         const statusBlock = document.getElementById('eligibilityResult').parentElement;
-        
-        // Clear out any old status styles first so they don't overlap
         statusBlock.classList.remove('status-approved', 'status-rejected');
 
-        // Check if the engine response includes the word "Approved"
         if (aiResponse.eligibilityAnalysis.includes("Approved")) {
-            statusBlock.classList.add('status-approved'); // Turns the border Emerald Green
+            statusBlock.classList.add('status-approved');
         } else {
-            statusBlock.classList.add('status-rejected'); // Turns the border Crimson Red
+            statusBlock.classList.add('status-rejected');
         }
 
-        // 5. Render the final text descriptions onto the dashboard cards
         document.getElementById('eligibilityResult').innerText = aiResponse.eligibilityAnalysis;
         document.getElementById('aiTips').innerText = aiResponse.financialTips;
 
     } catch (error) {
-        console.error("Dashboard Core Execution Failure:", error);
-        document.getElementById('eligibilityResult').innerText = "An error occurred during verification processing.";
-        document.getElementById('aiTips').innerText = "Please open the browser developer console to investigate.";
+        console.error("Execution Failure:", error);
+        document.getElementById('eligibilityResult').innerText = "System Analysis Process Error.";
     }
 });
+
+// Real-time numerical display updating math trigger logic
+function triggerLiveCalculation() {
+    const loanAmount = parseFloat(document.getElementById('loanAmount').value) || 0;
+    if (loanAmount > 0) {
+        const annualInterestRate = parseFloat(interestSlider.value);
+        const loanTenureMonths = parseInt(tenureSlider.value);
+        const monthlyEMI = calculateLocalEMI(loanAmount, annualInterestRate, loanTenureMonths);
+        document.getElementById('emiResult').innerText = `₹${monthlyEMI} / month (For ${loanTenureMonths} Months @ ${annualInterestRate}%)`;
+    }
+}
+
+function calculateLocalEMI(principal, annualRate, months) {
+    let monthlyRate = annualRate / 12 / 100;
+    let emi = (principal * monthlyRate * Math.pow(1 + monthlyRate, months)) / (Math.pow(1 + monthlyRate, months) - 1);
+    return emi.toFixed(2);
+}
